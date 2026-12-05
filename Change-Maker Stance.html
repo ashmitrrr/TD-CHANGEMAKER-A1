@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Change-Maker Stance</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:#050505}
+body{margin:0;min-height:100vh;background:#050505;color:#d8d8d8;font:15px "Times New Roman",Times,serif;display:flex;justify-content:center;padding:20px}
+main{width:min(92vw,560px);display:flex;flex-direction:column;gap:18px}
+header{letter-spacing:.16em;color:#8a8a8a;font-size:13px}
+canvas{width:100%;aspect-ratio:1;border-radius:14px;display:block}
+nav{display:flex;align-items:center}
+button{flex:1;background:none;border:1px solid #333;color:#8a8a8a;font:inherit;font-size:clamp(9px,2.3vw,13px);letter-spacing:.04em;padding:14px 2px;border-radius:3px;cursor:pointer;transition:.3s}
+button:hover{color:#bbb}
+button.on{color:#fff;border-color:#999}
+.ar{width:clamp(10px,4vw,28px);height:1px;background:#444;position:relative;flex:none}
+.ar::after{content:"";position:absolute;right:0;top:-4px;border:4px solid transparent;border-left:7px solid #444;border-right:0}
+#cap{transition:opacity .3s}
+#line{margin:0 0 14px;text-align:center;font:clamp(17px,4vw,21px)/1.5 "Times New Roman",Times,serif;min-height:4.5em;color:#eee}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:15px;line-height:1.4;color:#b8b8b8;min-height:6.5em}
+dt{color:#8a8a8a;letter-spacing:.12em;font-size:12px;padding-top:3px}
+dd{margin:0}
+</style>
+</head>
+<body>
+<main>
+  <header>CHANGE-MAKER STANCE</header>
+  <canvas></canvas>
+  <nav></nav>
+  <div id="cap">
+    <p id="line"></p>
+    <dl><dt></dt><dd id="shows"></dd><dt></dt><dd id="changed"></dd></dl>
+  </div>
+</main>
+<script>
+
+const STATES = [
+  { name: 'POSITIONALITY',
+    text: 'I spot structure and systems fast, which meant I saw how the pieces fit on Day 1 while missing quieter human cues when energy dipped.',
+},
+  { name: 'PURPOSE',
+    text: 'I want our work to help real people in shared spaces like our Stockland challenge and not just sound smart or neat on paper.',
+},
+  { name: 'CHOICE',
+    text: 'When communication faded at the end of Day 1 or people started pulling in different directions, I chose to stay involved and actually talk things through instead of working in a silo.',
+ },
+  { name: 'AGENCY',
+    text: 'With tight timelines, different schedules, and people sometimes trying to take over, I focus on doing my part reliably and helping the group move together.',
+ }
+];
+
+const N = 49;                                           
+const EASE = 0.06;                                      
+const at = (i, j) => [i / (N - 1), j / (N - 1)];        
+
+const COOL = [170, 200, 255], DIM = [70, 80, 105], NEUTRAL = [190, 190, 200];
+const ME = at(12, 24);                                   
+const OTHERS = [
+  { at: at(30, 12), rgb: [255, 170, 80]  },              
+  { at: at(36, 24), rgb: [240, 120, 140] },              
+  { at: at(30, 36), rgb: [130, 210, 120] }               
+];                                                       
+
+
+const STAGES = [
+  { meR: 0.21, meB: 1.0,  othR: 0.045, othB: 0.3,  ring: 0,    bridge: 0, mesh: 0, gap: 1 },   // Positionality
+  { meR: 0.10, meB: 0.45, othR: 0.075, othB: 0.95, ring: 0.35, bridge: 0, mesh: 0, gap: 0 },   // Purpose
+  { meR: 0.10, meB: 0.9,  othR: 0.07,  othB: 0.9,  ring: 0.3,  bridge: 1, mesh: 0, gap: 0 },   // Choice
+  { meR: 0.03, meB: 0.95, othR: 0.03,  othB: 0.95, ring: 0.3,  bridge: 0, mesh: 1, gap: 0 }    // Agency
+];
+
+let state = 0;                                         
+const P = { ...STAGES[0] };                             
+
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+const dist = (u, v, x, y) => Math.hypot(u - x, v - y);
+const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+const lit = x => Math.max(0.06, x);                     
+
+function seg(u, v, a, b) {                              
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const s = Math.max(0, Math.min(1, ((u - a[0]) * dx + (v - a[1]) * dy) / (dx * dx + dy * dy)));
+  return { d: Math.hypot(u - a[0] - s * dx, v - a[1] - s * dy), s };
+}
+
+function cellLook(u, v, i, j, t) {
+  let c = [...DIM, 0.06];                                                       
+
+  if (Math.abs(dist(u, v, 0.5, 0.5) - 0.42) < 0.014)                       
+    c = [...NEUTRAL, lit(P.ring)];
+
+  if (dist(u, v, 0.5, 0.5) < 0.40 && (i % 6 === 0 || j % 6 === 0))              
+    c = [...NEUTRAL, lit(P.mesh * (0.35 + 0.25 * Math.sin(u * 10 - t * 2 + v * 6)))];
+
+  OTHERS.forEach((o, k) => {                                                    
+    const { d, s } = seg(u, v, ME, o.at);
+    if (d < 0.015) c = [...mix(COOL, o.rgb, s), lit(P.bridge * (0.25 + 0.6 * (0.5 + 0.5 * Math.sin(s * 14 - t * 3 + k))))];
+  });
+
+  OTHERS.forEach((o, k) => {                                               
+    const d = dist(u, v, ...o.at);
+    if (d < P.othR) c = [...o.rgb, P.othB * (1 - d / P.othR * 0.5) * (0.85 + 0.15 * Math.sin(t * 1.5 + k * 2))];
+  });
+
+  const d = dist(u, v, ...ME);                                                 
+  if (d < P.meR) c = [...COOL, P.meB * ((i + j) % 2 ? 1 : 0.8) * (1 - d / P.meR * 0.5)];
+
+  return c;
+}
+
+function label(text, u, v, alpha, W) {
+  if (alpha < 0.03) return;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.strokeText(text, u * W, v * W); ctx.fillText(text, u * W, v * W);
+}
+function drawLabels(W) {
+  ctx.font = `${Math.max(W * 0.034, 13 * (devicePixelRatio || 1))}px "Times New Roman",Times,serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#050505'; ctx.fillStyle = '#f0f0f0';
+  label('me', ME[0], ME[1] + P.meR + 0.045, 1, W);                             
+  label('others', OTHERS[1].at[0], OTHERS[1].at[1] - P.othR - 0.045, 1, W);
+  label('shared space', 0.5, 0.04, P.ring * 3, W);
+  label('gap', 0.52, 0.5, P.gap, W);
+  ctx.globalAlpha = 1;
+}
+
+function frame(ms) {
+  const t = ms / 1000, W = canvas.width, c = W / N, R = c / 2;
+  for (const k in P) P[k] += (STAGES[state][k] - P[k]) * EASE;
+
+  ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, W);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const [r, g, b, l] = cellLook(i / (N - 1), j / (N - 1), i, j, t);
+    const L = Math.max(0, Math.min(1, l)), lum = 0.12 + 0.88 * L;            
+    ctx.fillStyle = `rgb(${r * lum | 0},${g * lum | 0},${b * lum | 0})`;
+    ctx.beginPath(); ctx.arc(i * c + R, j * c + R, R * (0.22 + 0.7 * L), 0, 6.283); ctx.fill();
+  }
+  drawLabels(W);
+  requestAnimationFrame(frame);
+}
+
+const nav = document.querySelector('nav');
+nav.innerHTML = STATES.map(s => `<button>${s.name}</button>`).join('<span class="ar"></span>');
+const buttons = [...nav.querySelectorAll('button')], $ = id => document.getElementById(id);
+
+function setState(k) {
+  state = k;
+  buttons.forEach((b, i) => b.classList.toggle('on', i === k));
+  $('cap').style.opacity = 0;
+  setTimeout(() => {
+    $('line').textContent = STATES[k].text; $('shows').textContent = STATES[k].shows; $('changed').textContent = STATES[k].changed;
+    $('cap').style.opacity = 1;
+  }, 300);
+}
+buttons.forEach((b, i) => b.onclick = () => setState(i));
+
+function resize() { canvas.width = canvas.height = Math.round(canvas.clientWidth * (devicePixelRatio || 1)) }
+addEventListener('resize', resize); resize(); setState(0); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
